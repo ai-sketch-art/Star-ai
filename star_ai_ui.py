@@ -4,7 +4,7 @@ from pypdf import PdfReader
 from groq import Groq
 from duckduckgo_search import DDGS
 from gradio_client import Client, handle_file
-from streamlit_mic_recorder import speech_to_text
+from streamlit_mic_recorder import speech_to_text  
 
 st.set_page_config(page_title="Star AI", page_icon="⭐", layout="wide")
 st.markdown("""<style>
@@ -37,6 +37,15 @@ def hpw(p): return hashlib.sha256(p.encode()).hexdigest()
 
 for k, v in [("user", None), ("msgs", []), ("pinned", []), ("recents", []), ("lib", []), ("mode", "Chat"), ("qp", ""), ("audio", None), ("cp_id", -1)]:
     if k not in st.session_state: st.session_state[k] = v
+from supabase import create_client
+try:
+    SB_URL = st.secrets.get("SUPABASE_URL", "").strip()
+    SB_KEY = st.secrets.get("SUPABASE_KEY", "").strip()
+except Exception:
+    SB_URL = os.environ.get("SUPABASE_URL", "").strip()
+    SB_KEY = os.environ.get("SUPABASE_KEY", "").strip()
+sb = create_client(SB_URL, SB_KEY) if (SB_URL and SB_KEY) else None
+
 if not st.session_state.user:
     st.markdown("<div class='welcome-box'><div class='star-badge'>⭐ STAR AI</div><div class='welcome-title'>Welcome to Star AI</div><div class='welcome-sub'>Log in or create a free account to continue</div></div>", unsafe_allow_html=True)
     _, cc, _ = st.columns([1.2, 1.4, 1.2])
