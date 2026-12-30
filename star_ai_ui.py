@@ -209,20 +209,28 @@ if st.session_state.mode == "Chat":
         else:
             with st.status("🔍 Searching Live News & Web...", expanded=False) as status:
                 hits = []
+                search_q = uin
                 try:
-                    if any(w in uin.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live"]):
-                        hits = list(DDGS().news(uin, max_results=4))
-                    if not hits:
-                        hits = list(DDGS().text(uin, max_results=4))
+                    g_client = Groq(api_key=GROQ_KEY.strip())
+                    skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
+                    avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
+                    best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "gpt-oss" in m), avail[0])
+                    search_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Expand all abbreviations, typos, and Tanglish into a clear 2026 web search query (e.g. 'ccm' -> 'current chief minister', 'tn' -> 'Tamil Nadu', 'pm' -> 'prime minister'). Output ONLY the expanded query."}, {"role": "user", "content": uin}]).choices[0].message.content.strip()
                 except Exception:
                     pass
-                status.update(label="✅ Sources analyzed", state="complete")
+                try:
+                    if any(w in search_q.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live", "2026"]):
+                        hits = list(DDGS().news(search_q, max_results=4))
+                    if not hits:
+                        hits = list(DDGS().text(search_q, max_results=4))
+                except Exception:
+                    pass
+                status.update(label=f"✅ Searched: {search_q[:32]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
-            sm = f"You are Star AI. Automatically fix spelling mistakes & Tanglish. Use these live sources:\n{web_txt}"
-            try:
-                g_client = Groq(api_key=GROQ_KEY.strip())
-                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
+            sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Always trust these live 2026 web search results over old memory:\n{web_txt}"
+            
+                
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                 rep = "⚠️ No active chat model found."
                 for mid in avail:
