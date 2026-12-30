@@ -186,13 +186,12 @@ if st.session_state.mode == "Chat":
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             sm = f"You are Star AI. Automatically fix spelling mistakes & Tanglish. Use these live sources:\n{web_txt}"
             try:
-              rep = Groq(api_key=GROQ_KEY.strip()).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
+               g_client = Groq(api_key=GROQ_KEY.strip())
+               avail = [m.id for m in g_client.models.list().data if "whisper" not in m.id and "guard" not in m.id and "tts" not in m.id]
+               chosen_m = avail[0] if avail else "meta-llama/llama-4-scout-17b-16e-instruct"
+               rep = g_client.chat.completions.create(model=chosen_m, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
             except Exception as e:
-              try:
-                 rep = Groq(api_key=GROQ_KEY.strip()).chat.completions.create(model="llama-3.1-8b-instant", messages=[{"role": "system", "content": sm}, {"role": "user", "content": uin}]).choices[0].message.content
-              except Exception as e2:
-                 rep = f"⚠️ Groq Error: {e2}"
-
+               rep = f"⚠️ Groq Error: {e}"
             full_html = f"{pills}<br>{rep}" if pills else rep
         st.session_state.msgs.append({"role": "assistant", "content": full_html, "raw": rep})
         if voice_on:
