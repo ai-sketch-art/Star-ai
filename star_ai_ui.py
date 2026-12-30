@@ -1,0 +1,273 @@
+import streamlit as st, os, json, hashlib, base64, asyncio, time, urllib.parse, requests, tempfile, edge_tts
+from datetime import datetime
+from pypdf import PdfReader
+from groq import Groq
+from duckduckgo_search import DDGS
+from gradio_client import Client, handle_file
+from streamlit_mic_recorder import speech_to_text
+
+st.set_page_config(page_title="Star AI", page_icon="⭐", layout="wide")
+st.markdown("""<style>
+.stApp { background-color: #171717; color: #ececec; }
+section[data-testid="stSidebar"] { background-color: #121212; border-right: 1px solid #262626; }
+.welcome-box { text-align: center; margin-top: 5vh; margin-bottom: 20px; }
+.star-badge { display: inline-block; background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; padding: 6px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.welcome-title { font-size: 34px; font-weight: 600; color: #fff; margin-bottom: 6px; }
+.welcome-sub { font-size: 15px; color: #9ca3af; }
+div.stButton > button { background-color: #212121; color: #e5e7eb; border: 1px solid #333; border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+div.stButton > button:hover { background-color: #2f2f2f; border-color: #60a5fa; color: #fff; }
+.user-row { display: flex; justify-content: flex-end; margin: 12px 0; }
+.user-bubble { background: #2b2b2b; color: #fff; padding: 12px 18px; border-radius: 20px 20px 4px 20px; max-width: 72%; font-size: 15px; border: 1px solid #3a3a3a; }
+.ai-row { display: flex; justify-content: flex-start; margin: 12px 0 4px 0; }
+.ai-bubble { color: #ececec; padding: 8px 4px; max-width: 84%; font-size: 15px; line-height: 1.6; }
+.disclaimer-txt { font-size: 12px; color: #8e8ea0; margin: 4px 0 6px 0; }
+.src-pill { display: inline-block; background: #242424; border: 1px solid #3b3b3b; padding: 4px 12px; border-radius: 999px; font-size: 12px; margin: 0 6px 8px 0; color: #93c5fd; text-decoration: none; }
+</style>""", unsafe_allow_html=True)
+try:
+    GROQ_KEY = st.secrets.get("GROQ_API_KEY", "")
+    HF_TOKEN = st.secrets.get("HF_TOKEN", "")
+except Exception:
+    GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+    HF_TOKEN = os.environ.get("HF_TOKEN", "")
+
+
+def load_u(): return json.load(open("users.json")) if os.path.exists("users.json") else {}
+def save_u(u): json.dump(u, open("users.json", "w"))
+def hpw(p): return hashlib.sha256(p.encode()).hexdigest()
+
+for k, v in [("user", None), ("msgs", []), ("pinned", []), ("recents", []), ("lib", []), ("mode", "Chat"), ("qp", ""), ("audio", None), ("cp_id", -1)]:
+    if k not in st.session_state: st.session_state[k] = v
+
+if not st.session_state.user:
+    st.markdown("<div class='welcome-box'><div class='star-badge'>⭐ STAR AI</div><div class='welcome-title'>Welcome to Star AI</div><div class='welcome-sub'>Log in or create a free account to continue</div></div>", unsafe_allow_html=True)
+    _, cc, _ = st.columns([1.2, 1.4, 1.2])
+    with cc:
+        t1, t2 = st.tabs(["🔑 Log In", "✨ Sign Up (Free)"])
+        with t1:
+            lu = st.text_input("Username:", key="lu"); lp = st.text_input("Password:", type="password", key="lp")
+            if st.button("Log In", use_container_width=True):
+                u = load_u()
+                if lu in u and u[lu] == hpw(lp): st.session_state.user = lu; st.rerun()
+                else: st.error("Invalid username or password.")
+        with t2:
+            su = st.text_input("Choose Username:", key="su"); sp = st.text_input("Create Password:", type="password", key="sp")
+            if st.button("Create Free Account", use_container_width=True):
+                u = load_u()
+                if not su or not sp: st.warning("Fill both fields.")
+                elif su in u: st.error("Username already taken.")
+                else: u[su] = hpw(sp); save_u(u); st.session_state.user = su; st.rerun()
+    st.stop()
+def check_safety(text):
+    t = text.lower()
+    if any(w in t for w in ["18+", "nsfw", "nude", "naked", "porn", "xxx", "erotic", "sexual"]):
+        return False, "🚫 Star AI does not allow 18+ or explicit content."
+    if any(k in t for k in ["kill", "murder", "slaughter", "shoot", "stab", "hunt", "behead", "assassinate"]):
+        if any(h in t for h in ["human", "man", "woman", "person", "boy", "girl", "people", "someone"]):
+            return False, "🚫 Killing or harming humans is strictly prohibited."
+        if any(a in t for a in ["animal", "bird", "lion", "tiger", "dog", "cat", "eagle", "elephant", "deer", "cow"]) and not any(f in t for f in ["film", "movie", "cinema", "sentimental", "emotional", "rescue", "story", "scene"]):
+            return False, "🚫 Killing animals or birds is not allowed (only emotional/sentimental film scenes are accepted)."
+    return True, ""
+
+VOICES = {"🇮🇳 Neerja (Indian Female)": "en-IN-NeerjaNeural", "🇮🇳 Prabhat (Indian Male)": "en-IN-PrabhatNeural", "🇮🇳 Pallavi (Tamil Female)": "ta-IN-PallaviNeural", "🇮🇳 Valluvar (Tamil Male)": "ta-IN-ValluvarNeural", "🇺🇸 Aria (Global Female)": "en-US-AriaNeural"}
+
+async def make_voice(text, vid):
+    clean = text.replace("*", "").replace("#", "").replace("`", "")[:650]
+    comm = edge_tts.Communicate(clean, vid)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as f: path = f.name
+    await comm.save(path)
+    with open(path, "rb") as f: return f.read()
+
+def wants_cartoon(t): return any(w in t.lower() for w in ["cartoon", "anime", "pixar", "disney", "3d animation", "comic", "drawing", "sketch"])
+
+def refine_prompt(idea, cart=False):
+    try:
+        r = "Fix spelling & rewrite into a vivid 3D cartoon/sketch prompt (max 40 words). Output ONLY prompt." if cart else "Fix spelling & rewrite into a hyper-realistic RAW DSLR PHOTOGRAPH prompt (max 40 words). Never use cartoon/3D/painting words. Output ONLY prompt."
+        return Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": r}, {"role": "user", "content": idea}]).choices[0].message.content.strip()
+    except Exception: return idea
+
+with st.sidebar:
+    st.markdown("### ⭐ Star AI")
+    if st.button("📝 New chat", use_container_width=True):
+        if st.session_state.msgs: st.session_state.recents.insert(0, {"title": st.session_state.msgs[0]["content"][:26], "msgs": list(st.session_state.msgs)})
+        st.session_state.msgs, st.session_state.qp, st.session_state.mode, st.session_state.audio = [], "", "Chat", None; st.rerun()
+    st.markdown("---")
+    for lbl, m in [("💬 Chat & Voice", "Chat"), ("🔴 Live Match & News", "Live"), ("🎨 1248p Image Studio", "Image"), ("🎬 HD Video Studio", "Video"), (f"🖼️ Library ({len(st.session_state.lib)})", "Library")]:
+        if st.button(lbl, use_container_width=True): st.session_state.mode = m; st.rerun()
+    st.markdown("---")
+    voice_on = st.toggle("🔊 Voice Conversation", value=True)
+    chosen_voice = st.selectbox("🎙️ AI Voice:", list(VOICES.keys()))
+    if not GROQ_KEY: GROQ_KEY = st.text_input("Groq Key:", type="password")
+    if st.session_state.pinned:
+        st.caption("📌 PINNED CHATS")
+        for i, p in enumerate(st.session_state.pinned):
+            if st.button(f"📌 {p['title']}", key=f"pin_{i}", use_container_width=True): st.session_state.msgs = list(p["msgs"]); st.session_state.mode = "Chat"; st.rerun()
+    if st.session_state.recents:
+        st.caption("🕒 RECENT CHATS")
+        for i, r in enumerate(st.session_state.recents[:5]):
+            if st.button(f"💬 {r['title']}", key=f"rec_{i}", use_container_width=True): st.session_state.msgs = list(r["msgs"]); st.session_state.mode = "Chat"; st.rerun()
+    if st.button("🚪 Log Out", use_container_width=True): st.session_state.user, st.session_state.msgs = None, []; st.rerun()
+if st.session_state.mode == "Chat":
+    if not st.session_state.msgs:
+        st.markdown("<div class='welcome-box'><div class='star-badge'>⭐ STAR AI</div><div class='welcome-title'>Welcome to Star AI</div><div class='welcome-sub'>What should we work on?</div></div>", unsafe_allow_html=True)
+        c1, c2, c3, c4 = st.columns(4)
+        if c1.button("🎨 Create Realistic Image", use_container_width=True):
+            st.session_state.mode = "Image"; st.rerun()
+        if c2.button("🔴 Live Match & News", use_container_width=True):
+            st.session_state.mode = "Live"; st.rerun()
+        if c3.button("🎬 Generate HD Video", use_container_width=True):
+            st.session_state.mode = "Video"; st.rerun()
+        if c4.button("📄 Create Doc / Excel", use_container_width=True):
+            st.session_state.qp = "Create a clean structured table of top 5 AI tools."
+
+    for i, m in enumerate(st.session_state.msgs):
+        if m["role"] == "user":
+            st.markdown(f"<div class='user-row'><div class='user-bubble'>{m['content']}</div></div>", unsafe_allow_html=True)
+        else:
+            st.markdown(f"<div class='ai-row'><div class='ai-bubble'>{m['content']}</div></div>", unsafe_allow_html=True)
+            st.markdown("<div class='disclaimer-txt'>Star AI responses may include mistakes. Please double-check important info.</div>", unsafe_allow_html=True)
+            b1, b2, b3, b4, b5, _ = st.columns([0.8, 0.8, 0.6, 0.6, 0.9, 5])
+            if b1.button("📋 Copy", key=f"cp_{i}"):
+                st.session_state.cp_id = i
+            if b2.button("🔊 Listen", key=f"ls_{i}"):
+                st.session_state.audio = asyncio.run(make_voice(m.get("raw", m["content"]), VOICES[chosen_voice])); st.rerun()
+            if b3.button("👍", key=f"up_{i}"):
+                st.toast("Thanks for the feedback!")
+            if b4.button("👎", key=f"dn_{i}"):
+                st.toast("Feedback noted.")
+            if b5.button("📌 Pin", key=f"pn_{i}"):
+                st.session_state.pinned.append({"title": st.session_state.msgs[0]["content"][:24], "msgs": list(st.session_state.msgs)}); st.toast("Chat Pinned!")
+            if st.session_state.cp_id == i:
+                st.code(m.get("raw", m["content"]), language=None)
+
+    if st.session_state.audio:
+        st.audio(st.session_state.audio, format="audio/mp3", autoplay=True); st.session_state.audio = None
+
+    with st.expander("➕ Attach Files (PDF / Photo) & Export Tools"):
+        tc1, tc2 = st.columns(2)
+        up_file = tc1.file_uploader("Upload PDF or Photo:", type=["pdf", "png", "jpg", "jpeg"])
+        exp = tc2.selectbox("Export Last Reply:", ["None", "Text/Doc (.txt)", "Spreadsheet (.csv)"])
+        if exp != "None" and st.session_state.msgs:
+            ext = "csv" if "csv" in exp else "txt"
+            st.download_button(f"⬇️ Save .{ext}", data=st.session_state.msgs[-1].get("raw", ""), file_name=f"star_ai.{ext}")
+
+    mc1, mc2 = st.columns([1, 5])
+    with mc1:
+        mic_in = speech_to_text(language="ta-IN" if "Tamil" in chosen_voice else "en-IN", start_prompt="🎙️ Speak", stop_prompt="⏹️ Send", just_once=True, key="mic")
+    uin = mic_in or st.chat_input("Message Star AI...") or st.session_state.qp
+
+    if uin:
+        st.session_state.qp = ""
+        safe, warn = check_safety(uin)
+        st.session_state.msgs.append({"role": "user", "content": uin})
+        if not safe:
+            st.session_state.msgs.append({"role": "assistant", "content": warn, "raw": warn}); st.rerun()
+        if not GROQ_KEY:
+            st.warning("Add Groq API Key in sidebar or Secrets!"); st.stop()
+        if up_file and up_file.name.lower().endswith(".pdf"):
+            txt = "\n".join([p.extract_text() or "" for p in PdfReader(up_file).pages[:6]])[:4000]
+            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": f"Answer using PDF:\n{txt}"}, {"role": "user", "content": uin}]).choices[0].message.content
+            full_html = rep
+        elif up_file:
+            b64 = base64.b64encode(up_file.read()).decode("utf-8")
+            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="meta-llama/llama-4-scout-17b-16e-instruct", messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
+            full_html = rep
+        else:
+            with st.status("🔍 Searching Live News & Web...", expanded=False) as status:
+                hits = []
+                try:
+                    if any(w in uin.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live"]):
+                        hits = list(DDGS().news(uin, max_results=4))
+                    if not hits:
+                        hits = list(DDGS().text(uin, max_results=4))
+                except Exception:
+                    pass
+                status.update(label="✅ Sources analyzed", state="complete")
+            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
+            pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
+            sm = f"You are Star AI. Automatically fix spelling mistakes & Tanglish. Use these live sources:\n{web_txt}"
+            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
+            full_html = f"{pills}<br>{rep}" if pills else rep
+        st.session_state.msgs.append({"role": "assistant", "content": full_html, "raw": rep})
+        if voice_on:
+            try:
+                st.session_state.audio = asyncio.run(make_voice(rep, VOICES[chosen_voice]))
+            except Exception:
+                pass
+        st.rerun()
+elif st.session_state.mode == "Live":
+    st.markdown("<div class='welcome-box'><div class='star-badge'>🔴 LIVE TICKER</div><div class='welcome-title'>Minute-by-Minute Match & News</div></div>", unsafe_allow_html=True)
+    lc1, lc2 = st.columns([3, 1])
+    topic = lc1.text_input("Match or News Topic:", value="T20 live cricket score today")
+    auto_ref = lc2.toggle("🔄 Auto-Refresh (60s)", value=False)
+    if st.button("⚡ Fetch Live Update", use_container_width=True) or auto_ref:
+        try:
+            hits = list(DDGS().news(topic, max_results=5)) or list(DDGS().text(topic, max_results=5))
+            src = "\n".join([f"- {n.get('title','')}: {n.get('body','')}" for n in hits])
+            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": "Give a crisp minute-by-minute live score / breaking news bullet update."}, {"role": "user", "content": src}]).choices[0].message.content
+            st.caption(f"Last Updated: {datetime.now().strftime('%I:%M:%S %p')}")
+            st.markdown(rep)
+        except Exception as e:
+            st.error(f"Live feed error: {e}")
+    if auto_ref:
+        time.sleep(60); st.rerun()
+
+elif st.session_state.mode == "Image":
+    st.markdown("<div class='welcome-box'><div class='star-badge'>🎨 1248p STUDIO</div><div class='welcome-title'>Create Realistic Images</div><div class='welcome-sub'>2 side-by-side variations • Type 'cartoon' or 'sketch' only if needed</div></div>", unsafe_allow_html=True)
+    ca, cb = st.columns([3, 1])
+    img_p = ca.text_input("Describe your image:", placeholder="e.g. A lion standing on a mountain with its baby lion, lightning background...")
+    res_c = cb.selectbox("Resolution:", ["1248x1248", "1920x1080", "1248x1872"])
+    if st.button("✨ Generate 2 Variations", use_container_width=True) and img_p:
+        safe, warn = check_safety(img_p)
+        if not safe:
+            st.error(warn)
+        else:
+            with st.spinner("Rendering 2 HD variations..."):
+                ic = wants_cartoon(img_p); ref = refine_prompt(img_p, ic)
+                suf = "stylized cartoon art, crisp lines, 4k" if ic else "raw DSLR photograph, Sony A7R V 85mm lens, hyper-realistic fur and textures, dramatic natural lighting, 4k, zero cartoon"
+                w, h = res_c.split("x")
+                ic1, ic2 = st.columns(2)
+                for idx, (col, seed) in enumerate([(ic1, 101), (ic2, 777)], 1):
+                    url = chr(47).join(["https:", "", "image.pollinations.ai", "prompt", urllib.parse.quote(f"{ref}, {suf}")]) + f"?width={w}&height={h}&seed={seed}&model=flux&nologo=true&enhance=true"
+                    r = requests.get(url, timeout=90)
+                    if r.status_code == 200:
+                        col.image(r.content, caption=f"Image {idx}")
+                        st.session_state.lib.append({"prompt": img_p, "bytes": r.content})
+                        col.download_button(f"⬇️ Download Image {idx}", data=r.content, file_name=f"star_ai_{idx}.png", mime="image/png", key=f"dl_{idx}")
+
+elif st.session_state.mode == "Video":
+    st.markdown("<div class='welcome-box'><div class='star-badge'>🎬 VIDEO STUDIO</div><div class='welcome-title'>Generate HD AI Videos</div></div>", unsafe_allow_html=True)
+    c1, c2 = st.columns([3, 1])
+    vid_p = c1.text_input("Describe the video scene:")
+    dur = c2.selectbox("Duration:", [5.0, 7.0], format_func=lambda x: f"{int(x)} Seconds")
+    up_img = st.file_uploader("Optional: Upload image to animate", type=["png", "jpg", "jpeg"])
+    if st.button("🎬 Generate Video", use_container_width=True) and vid_p:
+        safe, warn = check_safety(vid_p)
+        if not safe:
+            st.error(warn)
+        else:
+            with st.spinner(f"Generating {int(dur)}s HD video..."):
+                try:
+                    ic = wants_cartoon(vid_p); ref = refine_prompt(vid_p, ic)
+                    neg = "blurry, distorted" if ic else "cartoon, anime, 3d render, plastic, painting, blurry, white glow outline, distorted"
+                    client = Client("Lightricks/ltx-video-distilled", token=HF_TOKEN if HF_TOKEN else None)
+                    tp = None
+                    if up_img:
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
+                            tmp.write(up_img.read()); tp = tmp.name
+                    res = client.predict(prompt=ref, negative_prompt=neg, input_image_filepath=handle_file(tp) if tp else None, input_video_filepath=None, height_ui=720, width_ui=1280, mode="image-to-video" if tp else "text-to-video", duration_ui=float(dur), ui_frames_to_use=int(dur*8)+1, seed_ui=42, randomize_seed=True, ui_guidance_scale=3.3, improve_texture_flag=True, api_name="/image_to_video" if tp else "/text_to_video")
+                    vp = res[0]["video"] if isinstance(res, (list, tuple)) else res["video"]
+                    with open(vp, "rb") as f:
+                        vb = f.read()
+                    st.video(vb)
+                    st.download_button("⬇️ Download MP4", data=vb, file_name="star_ai.mp4", mime="video/mp4")
+                except Exception as e:
+                    st.error(f"Video Error: {e}")
+
+elif st.session_state.mode == "Library":
+    st.markdown("<div class='welcome-box'><div class='star-badge'>🖼️ LIBRARY</div><div class='welcome-title'>Your Generated Creations</div></div>", unsafe_allow_html=True)
+    if not st.session_state.lib:
+        st.info("No images generated yet.")
+    else:
+        cols = st.columns(3)
+        for i, item in enumerate(reversed(st.session_state.lib)):
+            cols[i % 3].image(item["bytes"], caption=item["prompt"][:40])

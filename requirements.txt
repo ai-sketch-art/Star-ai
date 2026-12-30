@@ -1,0 +1,8 @@
+streamlit
+groq
+duckduckgo-search
+requests
+gradio_client
+edge-tts
+streamlit-mic-recorder
+pypdf
