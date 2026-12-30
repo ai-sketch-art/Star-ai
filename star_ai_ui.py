@@ -229,7 +229,7 @@ if st.session_state.mode == "Chat":
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Always trust these live 2026 web search results over old memory:\n{web_txt}"
-             try:
+            try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
                 skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
