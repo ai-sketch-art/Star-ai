@@ -37,26 +37,52 @@ def hpw(p): return hashlib.sha256(p.encode()).hexdigest()
 
 for k, v in [("user", None), ("msgs", []), ("pinned", []), ("recents", []), ("lib", []), ("mode", "Chat"), ("qp", ""), ("audio", None), ("cp_id", -1)]:
     if k not in st.session_state: st.session_state[k] = v
-
 if not st.session_state.user:
     st.markdown("<div class='welcome-box'><div class='star-badge'>⭐ STAR AI</div><div class='welcome-title'>Welcome to Star AI</div><div class='welcome-sub'>Log in or create a free account to continue</div></div>", unsafe_allow_html=True)
     _, cc, _ = st.columns([1.2, 1.4, 1.2])
     with cc:
         t1, t2 = st.tabs(["🔑 Log In", "✨ Sign Up (Free)"])
         with t1:
-            lu = st.text_input("Username:", key="lu"); lp = st.text_input("Password:", type="password", key="lp")
+            lu = st.text_input("Username:", key="lu").strip().lower()
+            lp = st.text_input("Password:", type="password", key="lp").strip()
             if st.button("Log In", use_container_width=True):
-                u = load_u()
-                if lu in u and u[lu] == hpw(lp): st.session_state.user = lu; st.rerun()
-                else: st.error("Invalid username or password.")
+                if not sb:
+                    st.error("Database not connected. Check SUPABASE_URL & SUPABASE_KEY in Secrets.")
+                else:
+                    try:
+                        res = sb.table("star_ai_users").select("*").eq("username", lu).eq("password_hash", hpw(lp)).execute()
+                        if res.data:
+                            st.session_state.user = lu
+                            st.query_params["u"] = lu
+                            st.rerun()
+                        else:
+                            st.error("Invalid username or password (if you haven't signed up after database setup, create an account in Sign Up tab first).")
+                    except Exception as e:
+                        st.error(f"Login DB Error: {e}")
         with t2:
-            su = st.text_input("Choose Username:", key="su"); sp = st.text_input("Create Password:", type="password", key="sp")
+            su = st.text_input("Choose Username:", key="su").strip().lower()
+            se = st.text_input("Email Address:", key="se").strip()
+            sp = st.text_input("Create Password:", type="password", key="sp").strip()
             if st.button("Create Free Account", use_container_width=True):
-                u = load_u()
-                if not su or not sp: st.warning("Fill both fields.")
-                elif su in u: st.error("Username already taken.")
-                else: u[su] = hpw(sp); save_u(u); st.session_state.user = su; st.rerun()
+                if not su or not se or not sp:
+                    st.warning("Please fill all 3 fields.")
+                elif not sb:
+                    st.error("Database not connected. Check SUPABASE_URL & SUPABASE_KEY in Secrets.")
+                else:
+                    try:
+                        exists = sb.table("star_ai_users").select("username").eq("username", su).execute()
+                        if exists.data:
+                            st.error("Username already taken. Try logging in!")
+                        else:
+                            sb.table("star_ai_users").insert({"username": su, "email": se, "password_hash": hpw(sp)}).execute()
+                            st.session_state.user = su
+                            st.query_params["u"] = su
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Sign Up DB Error: {e}")
     st.stop()
+
+
 def check_safety(text):
     t = text.lower()
     if any(w in t for w in ["18+", "nsfw", "nude", "naked", "porn", "xxx", "erotic", "sexual"]):
