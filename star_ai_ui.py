@@ -185,7 +185,14 @@ if st.session_state.mode == "Chat":
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             sm = f"You are Star AI. Automatically fix spelling mistakes & Tanglish. Use these live sources:\n{web_txt}"
-            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
+            try:
+              rep = Groq(api_key=GROQ_KEY.strip()).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
+            except Exception as e:
+              try:
+                 rep = Groq(api_key=GROQ_KEY.strip()).chat.completions.create(model="llama-3.1-8b-instant", messages=[{"role": "system", "content": sm}, {"role": "user", "content": uin}]).choices[0].message.content
+              except Exception as e2:
+                 rep = f"⚠️ Groq Error: {e2}"
+
             full_html = f"{pills}<br>{rep}" if pills else rep
         st.session_state.msgs.append({"role": "assistant", "content": full_html, "raw": rep})
         if voice_on:
