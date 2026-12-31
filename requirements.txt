@@ -1,6 +1,6 @@
 streamlit
 groq
-duckduckgo-search
+ddgs
 requests
 gradio_client
 edge-tts
