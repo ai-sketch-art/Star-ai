@@ -212,27 +212,28 @@ if st.session_state.mode == "Chat":
                 search_q = uin
                 try:
                     g_client = Groq(api_key=GROQ_KEY.strip())
-                    skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
+                    skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
                     avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                     best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "gpt-oss" in m), avail[0])
-                    search_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Convert the user's question into a 3 to 5 word Google search query. Expand abbreviations (e.g. 'ccm of tn' -> 'current Chief Minister of Tamil Nadu'). Output ONLY the 3-5 words, nothing else."}, {"role": "user", "content": uin}]).choices[0].message.content.strip().strip('"')
+                    raw_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Rewrite into a 3 to 5 word search query. Expand abbreviations (e.g. 'ccm of tn' -> 'Chief Minister of Tamil Nadu'). Output ONLY the keywords."}, {"role": "user", "content": uin}]).choices[0].message.content
+                    search_q = raw_q.split("</think>")[-1].strip().strip('"').strip("'")
                 except Exception:
                     pass
                 try:
-                    w_res = requests.get("https://wikipedia.org", params={"action": "query", "list": "search", "srsearch": search_q, "format": "json", "srlimit": 2}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
-                    for item in w_res.get("query", {}).get("search", []):
-                        clean_snip = item["snippet"].replace("<span class=\"searchmatch\">", "").replace("</span>", "")
-                        hits.append({"title": f"Wikipedia: {item['title']}", "url": f"https://wikipedia.org{urllib.parse.quote(item['title'])}", "body": clean_snip})
+                    w_res = requests.get("https://wikipedia.org", params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 2, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
+                    for page in w_res.get("query", {}).get("pages", {}).values():
+                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"https://wikipedia.org{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:600]})
                 except Exception:
                     pass
                 try:
-                    ddg = list(DDGS().news(search_q, max_results=3)) if any(w in search_q.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live", "rate", "price"]) else list(DDGS().text(search_q, max_results=3))
+                    from ddgs import DDGS as LiveDDGS
+                    ddg = list(LiveDDGS().news(search_q, region="in-en", max_results=3)) if any(w in search_q.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live", "rate", "price"]) else list(LiveDDGS().text(search_q, region="in-en", max_results=3))
                     for d in ddg:
                         hits.append({"title": d.get("title", ""), "url": d.get("url", d.get("href", "#")), "body": d.get("body", "")})
                 except Exception:
                     pass
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
-            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
+            
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Answer strictly based on these verified live sources without guessing party names or dates:\n{web_txt}"
             try:
