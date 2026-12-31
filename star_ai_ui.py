@@ -233,7 +233,7 @@ if st.session_state.mode == "Chat":
                 except Exception:
                     pass
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
-            
+            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Answer strictly based on these verified live sources without guessing party names or dates:\n{web_txt}"
             try:
