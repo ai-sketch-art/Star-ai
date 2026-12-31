@@ -208,7 +208,7 @@ if st.session_state.mode == "Chat":
             rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="meta-llama/llama-4-scout-17b-16e-instruct", messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
             full_html = rep
         else:
-            with st.status("🔍 Searching Wikipedia, News & Web...", expanded=False) as status:
+            with st.status("🔍 Searching Live Web, News & Wikipedia...", expanded=False) as status:
                 hits = []
                 search_q = uin
                 try:
@@ -216,7 +216,7 @@ if st.session_state.mode == "Chat":
                     skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
                     avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                     best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "gpt-oss" in m), avail[0])
-                    raw_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Rewrite into a 3 to 5 word search query. Expand abbreviations (e.g. 'ccm of tn' -> 'Chief Minister of Tamil Nadu'). Output ONLY the keywords."}, {"role": "user", "content": uin}]).choices[0].message.content
+                    raw_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Rewrite into a clear 3 to 6 word web search query. Expand abbreviations & Tanglish (e.g. 'ccm of tn' -> 'current Chief Minister of Tamil Nadu'). Output ONLY the search keywords."}, {"role": "user", "content": uin}]).choices[0].message.content
                     search_q = raw_q.split("</think>")[-1].strip().strip('"').strip("'")
                 except Exception:
                     pass
@@ -226,12 +226,12 @@ if st.session_state.mode == "Chat":
                     w_base = chr(47).join(["https:", "", w_dom, "wiki", ""])
                     w_res = requests.get(w_api, params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 2, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
                     for page in w_res.get("query", {}).get("pages", {}).values():
-                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:1800]})
+                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:1500]})
                 except Exception:
                     pass
                 try:
                     g_dom = ".".join(["news", "google", "com"])
-                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q + ' when:2d')}&hl=en-IN&gl=IN&ceid=IN:en"])
+                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q)}&hl=en-IN&gl=IN&ceid=IN:en"])
                     rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
                     root = ET.fromstring(rss)
                     for item in root.findall(".//item")[:5]:
@@ -240,14 +240,17 @@ if st.session_state.mode == "Chat":
                         hits.append({"title": t_txt, "url": item.findtext("link", "#"), "body": f"{t_txt} | {d_txt[:300]}"})
                 except Exception:
                     pass
-                
-                    
-                
+                try:
+                    from ddgs import DDGS as LiveDDGS
+                    for d in list(LiveDDGS().text(search_q, region="in-en", max_results=3)):
+                        hits.append({"title": d.get("title", ""), "url": d.get("url", d.get("href", "#")), "body": d.get("body", "")})
+                except Exception:
+                    pass
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             today_str = datetime.now().strftime("%B %d, %Y")
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). For live prices, scores, or breaking news, rely strictly on the live sources below without guessing figures. For general knowledge, comparisons, tables, or everyday chat, use your full AI knowledge to give a complete, engaging response:\n{web_txt}"
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Always combine the live web/news/Wikipedia sources below with your full AI knowledge to give a complete, accurate, and friendly answer without inventing fake live scores or prices:\n{web_txt}"
            
            
             try:
