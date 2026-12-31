@@ -247,7 +247,7 @@ if st.session_state.mode == "Chat":
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             today_str = datetime.now().strftime("%B %d, %Y")
-            sm = f"You are Star AI (Today's Live Date: {today_str}). User asked '{uin}' (meaning: '{search_q}'). STRICT FACT RULE: Only quote exact numbers/prices/scores if they explicitly appear in the live sources below. Never guess or invent prices from old memory—if the exact number isn't in the snippet, summarize the headline trend and point the user to the clickable source pills above:\n{web_txt}"
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). For live prices, scores, or breaking news, rely strictly on the live sources below without guessing figures. For general knowledge, comparisons, tables, or everyday chat, use your full AI knowledge to give a complete, engaging response:\n{web_txt}"
            
            
             try:
