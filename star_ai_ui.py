@@ -231,20 +231,24 @@ if st.session_state.mode == "Chat":
                     pass
                 try:
                     g_dom = ".".join(["news", "google", "com"])
-                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q)}&hl=en-IN&gl=IN&ceid=IN:en"])
+                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q + ' when:2d')}&hl=en-IN&gl=IN&ceid=IN:en"])
                     rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
                     root = ET.fromstring(rss)
-                    for item in root.findall(".//item")[:4]:
-                        hits.append({"title": item.findtext("title", ""), "url": item.findtext("link", "#"), "body": item.findtext("title", "")})
+                    for item in root.findall(".//item")[:5]:
+                        t_txt = item.findtext("title", "")
+                        d_txt = item.findtext("description", "")
+                        hits.append({"title": t_txt, "url": item.findtext("link", "#"), "body": f"{t_txt} | {d_txt[:300]}"})
                 except Exception:
                     pass
+                
                     
                 
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             today_str = datetime.now().strftime("%B %d, %Y")
-            sm = f"You are Star AI (Today's Live Date: {today_str}). User asked '{uin}' (meaning: '{search_q}'). Give a direct, confident answer using the latest live Wikipedia & Google News headlines below (including clear headline facts like 'CM Vijay'). Never use outdated pre-2026 training memory when live news is present:\n{web_txt}"
+            sm = f"You are Star AI (Today's Live Date: {today_str}). User asked '{uin}' (meaning: '{search_q}'). STRICT FACT RULE: Only quote exact numbers/prices/scores if they explicitly appear in the live sources below. Never guess or invent prices from old memory—if the exact number isn't in the snippet, summarize the headline trend and point the user to the clickable source pills above:\n{web_txt}"
+           
            
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
