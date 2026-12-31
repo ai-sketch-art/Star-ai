@@ -243,7 +243,9 @@ if st.session_state.mode == "Chat":
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
-            sm = f"You are Star AI (Today: Dec 2026). User asked '{uin}' (meaning: '{search_q}'). ANTI-FAKE-NEWS RULE: Give a direct, factual answer using ONLY these verified Wikipedia & Google News sources. Never invent old years (like 2020/2021) or unverified party names:\n{web_txt}"
+            today_str = datetime.now().strftime("%B %d, %Y")
+            sm = f"You are Star AI (Today's Live Date: {today_str}). User asked '{uin}' (meaning: '{search_q}'). Give a direct, confident answer using the latest live Wikipedia & Google News headlines below (including clear headline facts like 'CM Vijay'). Never use outdated pre-2026 training memory when live news is present:\n{web_txt}"
+           
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
                 skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
