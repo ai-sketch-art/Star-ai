@@ -220,7 +220,7 @@ if st.session_state.mode == "Chat":
                     search_q = raw_q.split("</think>")[-1].strip().strip('"').strip("'")
                 except Exception:
                     pass
-                               try:
+                try:
                     w_dom = ".".join(["en", "wikipedia", "org"])
                     w_api = chr(47).join(["https:", "", w_dom, "w", "api.php"])
                     w_base = chr(47).join(["https:", "", w_dom, "wiki", ""])
@@ -238,6 +238,7 @@ if st.session_state.mode == "Chat":
                         hits.append({"title": item.findtext("title", ""), "url": item.findtext("link", "#"), "body": item.findtext("title", "")})
                 except Exception:
                     pass
+                    
                 
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
