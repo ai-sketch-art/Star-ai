@@ -243,21 +243,22 @@ if st.session_state.mode == "Chat":
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
-            sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Answer strictly based on these verified live sources without guessing party names or dates:\n{web_txt}"
+            sm = f"You are Star AI (Today: Dec 2026). User asked '{uin}' (meaning: '{search_q}'). ANTI-FAKE-NEWS RULE: Give a direct, factual answer using ONLY these verified Wikipedia & Google News sources. Never invent old years (like 2020/2021) or unverified party names:\n{web_txt}"
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
-                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
-          
+                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
+                smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("70b", "120b", "llama-4")) else 1)
                 rep = "⚠️ No active chat model found."
-                for mid in avail:
+                for mid in smart_first:
                     try:
-                        rep = g_client.chat.completions.create(model=mid, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-8:], {"role": "user", "content": uin}]).choices[0].message.content
+                        rep = g_client.chat.completions.create(model=mid, temperature=0.1, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-6:], {"role": "user", "content": uin}]).choices[0].message.content
                         break
                     except Exception:
                         continue
             except Exception as e:
                 rep = f"⚠️ Groq Error: {e}"
+           
            
                 
             
