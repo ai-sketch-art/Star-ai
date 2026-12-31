@@ -207,7 +207,7 @@ if st.session_state.mode == "Chat":
             rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="meta-llama/llama-4-scout-17b-16e-instruct", messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
             full_html = rep
         else:
-            with st.status("🔍 Searching Live News & Web...", expanded=False) as status:
+            with st.status("🔍 Searching Wikipedia, News & Web...", expanded=False) as status:
                 hits = []
                 search_q = uin
                 try:
@@ -215,19 +215,24 @@ if st.session_state.mode == "Chat":
                     skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
                     avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                     best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "gpt-oss" in m), avail[0])
-                    search_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Expand all abbreviations, typos, and Tanglish into a clear 2026 web search query (e.g. 'ccm' -> 'current chief minister', 'tn' -> 'Tamil Nadu', 'pm' -> 'prime minister'). Output ONLY the expanded query."}, {"role": "user", "content": uin}]).choices[0].message.content.strip()
+                    search_q = g_client.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "Convert the user's question into a 3 to 5 word Google search query. Expand abbreviations (e.g. 'ccm of tn' -> 'current Chief Minister of Tamil Nadu'). Output ONLY the 3-5 words, nothing else."}, {"role": "user", "content": uin}]).choices[0].message.content.strip().strip('"')
                 except Exception:
                     pass
                 try:
-                    if any(w in search_q.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live", "2026"]):
-                        hits = list(DDGS().news(search_q, max_results=4))
-                    if not hits:
-                        hits = list(DDGS().text(search_q, max_results=4))
+                    w_res = requests.get("https://wikipedia.org", params={"action": "query", "list": "search", "srsearch": search_q, "format": "json", "srlimit": 2}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
+                    for item in w_res.get("query", {}).get("search", []):
+                        clean_snip = item["snippet"].replace("<span class=\"searchmatch\">", "").replace("</span>", "")
+                        hits.append({"title": f"Wikipedia: {item['title']}", "url": f"https://wikipedia.org{urllib.parse.quote(item['title'])}", "body": clean_snip})
                 except Exception:
                     pass
-                status.update(label=f"✅ Searched: {search_q[:32]}", state="complete")
-            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
-            pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
+                try:
+                    ddg = list(DDGS().news(search_q, max_results=3)) if any(w in search_q.lower() for w in ["news", "today", "score", "match", "t20", "ipl", "live", "rate", "price"]) else list(DDGS().text(search_q, max_results=3))
+                    for d in ddg:
+                        hits.append({"title": d.get("title", ""), "url": d.get("url", d.get("href", "#")), "body": d.get("body", "")})
+                except Exception:
+                    pass
+                status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
+           
             sm = f"You are Star AI (Current Year: 2026). User asked '{uin}' (meaning: '{search_q}'). Always trust these live 2026 web search results over old memory:\n{web_txt}"
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
