@@ -2,8 +2,7 @@ import xml.etree.ElementTree as ET
 import streamlit as st, os, json, hashlib, base64, asyncio, time, urllib.parse, requests, tempfile, edge_tts
 from datetime import datetime
 from pypdf import PdfReader
-from groq import Groq.
-
+from groq import Groq
 from ddgs import DDGS
 from gradio_client import Client, handle_file
 
