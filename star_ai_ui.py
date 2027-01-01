@@ -4,7 +4,7 @@ from datetime import datetime
 from pypdf import PdfReader
 from groq import Groq
 from ddgs import DDGS
-from gradio_client import Client, handle_file.
+from gradio_client import Client, handle_file
 
 from streamlit_mic_recorder import speech_to_text  
 
