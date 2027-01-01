@@ -218,7 +218,7 @@ if st.session_state.mode == "Chat":
                             break
                     except Exception:
                         continue
-             if not rep:
+            if not rep:
                  try:
                      import pytesseract
                      from PIL import Image
