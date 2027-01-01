@@ -8,3 +8,5 @@ streamlit-mic-recorder
 pypdf
 supabase
 beautifulsoup4 
+pytesseract
+Pillow 
