@@ -257,21 +257,32 @@ if st.session_state.mode == "Chat":
                     pass
                
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
-            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
+            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])[:4500]
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             now_dt = datetime.now()
             today_str = now_dt.strftime("%B %d, %Y")
             fests = {"01-01": "Happy New Year! 🎉", "01-14": "Happy Bhogi! 🔥", "01-15": "Happy Pongal! 🌾☀️", "01-26": "Happy Republic Day! 🇮🇳", "08-15": "Happy Independence Day! 🇮🇳", "12-25": "Merry Christmas! 🎄"}
             wish_note = f"IMPORTANT: Today is {fests[now_dt.strftime('%m-%d')]} Since this is the user's first message today, start your reply with a warm, cheerful '{fests[now_dt.strftime('%m-%d')]}' greeting before answering! " if (now_dt.strftime("%m-%d") in fests and len(st.session_state.msgs) <= 1) else ""
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Read the FULL article contents, Wikipedia extracts, and news snippets below carefully. Cross-check facts across sources—if sources conflict or leave any doubt, present both perspectives clearly instead of guessing. CRITICAL EXAM RULE: Never divide JEE Main marks by 300 to compute percentile (240+ marks out of 300 is 99.5+ percentile for top NIT CSE, while 140–170 marks gets mid-tier NITs—never write 80% percentile for 240 marks):\n{web_txt}"
-          
-           
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and deeply knowledgeable AI companion & expert tutor. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). UNIVERSAL ACCURACY & TUTOR RULES: 1) Cross-check all live Wikipedia, full article contents, and news sources below; if sources conflict or leave any doubt, present both perspectives clearly without guessing. 2) For ALL exams (JEE, NEET, CLAT, VITEEE, Amrita AEEE, SLAT, CUET, TN State Board 10th/11th/12th, TNPSC), accurately distinguish raw marks, total marks, ranks, and percentiles using verified cutoff data—never divide marks by total marks to invent a percentile. 3) When explaining a study topic, syllabus, or uploaded Govt Answer Key/PDF, read EVERY SINGLE LINE thoroughly without skipping a single detail, give a complete step-by-step explanation first, and add a crisp quick-revision summary at the end:\n{web_txt}"
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
                 skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                 smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("70b", "120b", "llama-4")) else 1)
-                rep = "⚠️ No active chat model found."
+                rep, last_err = "", ""
+                for mid in smart_first:
+                    try:
+                        rep = g_client.chat.completions.create(model=mid, temperature=0.15, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-4:], {"role": "user", "content": uin}]).choices[0].message.content
+                        if rep:
+                            break
+                    except Exception as me:
+                        last_err = str(me)
+                        continue
+                if not rep:
+                    rep = f"⚠️ Temporary AI limit ({last_err[:120]}). Please resend in 5 seconds!"
+            except Exception as e:
+                rep = f"⚠️ Groq Error: {e}"
+          
                 for mid in smart_first:
                     try:
                         rep = g_client.chat.completions.create(model=mid, temperature=0.1, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-6:], {"role": "user", "content": uin}]).choices[0].message.content
