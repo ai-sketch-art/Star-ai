@@ -263,16 +263,15 @@ if st.session_state.mode == "Chat":
             today_str = now_dt.strftime("%B %d, %Y")
             fests = {"01-01": "Happy New Year! 🎉", "01-14": "Happy Bhogi! 🔥", "01-15": "Happy Pongal! 🌾☀️", "01-26": "Happy Republic Day! 🇮🇳", "08-15": "Happy Independence Day! 🇮🇳", "12-25": "Merry Christmas! 🎄"}
             wish_note = f"IMPORTANT: Today is {fests[now_dt.strftime('%m-%d')]} Since this is the user's first message today, start your reply with a warm, cheerful '{fests[now_dt.strftime('%m-%d')]}' greeting before answering! " if (now_dt.strftime("%m-%d") in fests and len(st.session_state.msgs) <= 1) else ""
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and deeply knowledgeable AI companion & expert tutor. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). UNIVERSAL ACCURACY & TUTOR RULES: 1) Cross-check all live Wikipedia, full article contents, and news sources below; if sources conflict or leave any doubt, present both perspectives clearly without guessing. 2) For ALL exams (JEE, NEET, CLAT, VITEEE, Amrita AEEE, SLAT, CUET, TN State Board 10th/11th/12th, TNPSC), accurately distinguish raw marks, total marks, ranks, and percentiles using verified cutoff data—never divide marks by total marks to invent a percentile. 3) When explaining a study topic, syllabus, or uploaded Govt Answer Key/PDF, read EVERY SINGLE LINE thoroughly without skipping a single detail, give a complete step-by-step explanation first, and add a crisp quick-revision summary at the end:\n{web_txt}"
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and deeply knowledgeable AI companion & expert tutor. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). FULL-CLARITY & OWN-WORDS RULE: Read ALL full article contents, Wikipedia extracts, and national newspaper snippets below thoroughly so you never miss a single detail—then synthesize and explain everything in your OWN original, friendly words (never copy-paste verbatim paragraphs) with clickable source attribution. Always check total marks of any exam first so target marks never exceed total marks (e.g. CLAT is out of 120 via Consortium of NLUs; JEE Main is out of 300; NEET is out of 720), and if sources conflict, present both perspectives clearly:\n{web_txt}"
+          
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
-                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
+                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen", "gpt-oss")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
-                smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("70b", "120b", "llama-4")) else 1)
-                rep, last_err = "", ""
-                for mid in smart_first:
-                    try:
-                        rep = g_client.chat.completions.create(model=mid, temperature=0.15, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-4:], {"role": "user", "content": uin}]).choices[0].message.content
+                smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("llama-3.3", "llama-4", "70b")) else 1)
+           
+          
                         if rep:
                             break
                     except Exception as me:
