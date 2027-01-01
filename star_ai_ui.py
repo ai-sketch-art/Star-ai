@@ -205,7 +205,7 @@ if st.session_state.mode == "Chat":
             rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": f"Answer using PDF:\n{txt}"}, {"role": "user", "content": uin}]).choices[0].message.content
             full_html = rep
         elif up_file:
-            b64 = base64.b64encode(up_file.read()).decode("utf-8")
+                b64 = base64.b64encode(up_file.read()).decode("utf-8")
                 g_vis = Groq(api_key=GROQ_KEY.strip())
                 skip_v = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
                 all_m = [m.id for m in g_vis.models.list().data if not any(s in m.id.lower() for s in skip_v)]
