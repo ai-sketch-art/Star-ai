@@ -2,7 +2,8 @@ import xml.etree.ElementTree as ET
 import streamlit as st, os, json, hashlib, base64, asyncio, time, urllib.parse, requests, tempfile, edge_tts
 from datetime import datetime
 from pypdf import PdfReader
-from groq import Groq
+from groq import Groq.
+
 from ddgs import DDGS
 from gradio_client import Client, handle_file
 
@@ -272,7 +273,7 @@ if st.session_state.mode == "Chat":
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                 smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("llama-3.3", "llama-4", "70b")) else 1)
                 rep = "⚠️ No active chat model found."  
-               for mid in smart_first:
+                for mid in smart_first:
                     try:
                         rep = g_client.chat.completions.create(model=mid, temperature=0.1, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-6:], {"role": "user", "content": uin}]).choices[0].message.content
                         break
