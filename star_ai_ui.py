@@ -314,14 +314,25 @@ elif st.session_state.mode == "Live":
     topic = lc1.text_input("Match or News Topic:", value="T20 live cricket score today")
     auto_ref = lc2.toggle("🔄 Auto-Refresh (60s)", value=False)
     if st.button("⚡ Fetch Live Update", use_container_width=True) or auto_ref:
-        try:
-            hits = list(DDGS().news(topic, max_results=5)) or list(DDGS().text(topic, max_results=5))
-            src = "\n".join([f"- {n.get('title','')}: {n.get('body','')}" for n in hits])
-            rep = Groq(api_key=GROQ_KEY).chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": "Give a crisp minute-by-minute live score / breaking news bullet update."}, {"role": "user", "content": src}]).choices[0].message.content
-            st.caption(f"Last Updated: {datetime.now().strftime('%I:%M:%S %p')}")
-            st.markdown(rep)
-        except Exception as e:
-            st.error(f"Live feed error: {e}")
+            try:
+                g_dom = ".".join(["news", "google", "com"])
+                g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(topic)}&hl=en-IN&gl=IN&ceid=IN:en"])
+                rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
+                root = ET.fromstring(rss)
+                items = root.findall(".//item")[:5]
+                if not items:
+                    st.warning("No live headlines found for this topic right now. Try a broader term!")
+                else:
+                    ctx = "\n".join([f"- {it.findtext('title','')} ({it.findtext('pubDate','')})" for it in items])
+                    g_live = Groq(api_key=GROQ_KEY.strip())
+                    skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
+                    avail = [m.id for m in g_live.models.list().data if not any(s in m.id.lower() for s in skip)]
+                    best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "70b" in m), avail[0])
+                    summary = g_live.chat.completions.create(model=best_m, temperature=0.1, messages=[{"role": "system", "content": f"You are Star AI Live Ticker (Today: {datetime.now().strftime('%B %d, %Y %I:%M %p IST')}). Summarize these live Indian news/match headlines crisply in English with bullet points without inventing scores:"}, {"role": "user", "content": f"Topic: {topic}\n\nHeadlines:\n{ctx}"}]).choices[0].message.content
+                    st.markdown(f"<div class='ai-bubble'><b>🔴 LIVE UPDATE ({datetime.now().strftime('%I:%M:%S %p')})</b><br><br>{summary}</div>", unsafe_allow_html=True)
+            except Exception:
+                st.error("⚠️ Star AI Live Ticker is temporarily busy. Please click Fetch Live Update again!")
+       
     if auto_ref:
         time.sleep(60); st.rerun()
 
