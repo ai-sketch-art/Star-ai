@@ -220,13 +220,30 @@ if st.session_state.mode == "Chat":
                     search_q = raw_q.split("</think>")[-1].strip().strip('"').strip("'")
                 except Exception:
                     pass
-                try:
+                 try:
                     w_dom = ".".join(["en", "wikipedia", "org"])
                     w_api = chr(47).join(["https:", "", w_dom, "w", "api.php"])
                     w_base = chr(47).join(["https:", "", w_dom, "wiki", ""])
-                    w_res = requests.get(w_api, params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 2, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
+                    w_res = requests.get(w_api, params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 3, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
                     for page in w_res.get("query", {}).get("pages", {}).values():
-                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:1500]})
+                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:2000]})
+                except Exception:
+                    pass
+                try:
+                    from ddgs import DDGS as LiveDDGS
+                    for d in list(LiveDDGS().text(search_q, region="in-en", max_results=4)):
+                        u_link = d.get("href", d.get("url", "#"))
+                        full_txt = d.get("body", "")
+                        try:
+                            if u_link.startswith("http") and "wikipedia.org" not in u_link:
+                                pg = requests.get(u_link, headers={"User-Agent": "Mozilla/5.0"}, timeout=4).text
+                                soup = BeautifulSoup(pg, "html.parser")
+                                paras = " ".join([p.get_text(" ", strip=True) for p in soup.find_all("p")[:8]])
+                                if len(paras) > 120:
+                                    full_txt = f"{full_txt} | Article Content: {paras[:1500]}"
+                        except Exception:
+                            pass
+                        hits.append({"title": d.get("title", ""), "url": u_link, "body": full_txt})
                 except Exception:
                     pass
                 try:
@@ -234,23 +251,19 @@ if st.session_state.mode == "Chat":
                     g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q)}&hl=en-IN&gl=IN&ceid=IN:en"])
                     rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
                     root = ET.fromstring(rss)
-                    for item in root.findall(".//item")[:5]:
-                        t_txt = item.findtext("title", "")
-                        d_txt = item.findtext("description", "")
-                        hits.append({"title": t_txt, "url": item.findtext("link", "#"), "body": f"{t_txt} | {d_txt[:300]}"})
+                    for item in root.findall(".//item")[:4]:
+                        hits.append({"title": item.findtext("title", ""), "url": item.findtext("link", "#"), "body": item.findtext("title", "")})
                 except Exception:
                     pass
-                try:
-                    from ddgs import DDGS as LiveDDGS
-                    for d in list(LiveDDGS().text(search_q, region="in-en", max_results=3)):
-                        hits.append({"title": d.get("title", ""), "url": d.get("url", d.get("href", "#")), "body": d.get("body", "")})
-                except Exception:
-                    pass
+               
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
             web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
-            today_str = datetime.now().strftime("%B %d, %Y")
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Always combine the live web/news/Wikipedia sources below with your full AI knowledge to give a complete, accurate, and friendly answer without inventing fake live scores or prices:\n{web_txt}"
+            now_dt = datetime.now()
+            today_str = now_dt.strftime("%B %d, %Y")
+            fests = {"01-01": "Happy New Year! 🎉", "01-14": "Happy Bhogi! 🔥", "01-15": "Happy Pongal! 🌾☀️", "01-26": "Happy Republic Day! 🇮🇳", "08-15": "Happy Independence Day! 🇮🇳", "12-25": "Merry Christmas! 🎄"}
+            wish_note = f"IMPORTANT: Today is {fests[now_dt.strftime('%m-%d')]} Since this is the user's first message today, start your reply with a warm, cheerful '{fests[now_dt.strftime('%m-%d')]}' greeting before answering! " if (now_dt.strftime("%m-%d") in fests and len(st.session_state.msgs) <= 1) else ""
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Read the FULL article contents, Wikipedia extracts, and news snippets below carefully. Cross-check facts across sources—if sources conflict or leave any doubt, present both perspectives clearly instead of guessing:\n{web_txt}"
            
            
             try:
