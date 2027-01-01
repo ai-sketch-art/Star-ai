@@ -4,7 +4,8 @@ from datetime import datetime
 from pypdf import PdfReader
 from groq import Groq
 from ddgs import DDGS
-from gradio_client import Client, handle_file
+from gradio_client import Client, handle_file.
+
 from streamlit_mic_recorder import speech_to_text  
 
 st.set_page_config(page_title="Star AI", page_icon="⭐", layout="wide")
@@ -270,19 +271,8 @@ if st.session_state.mode == "Chat":
                 skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen", "gpt-oss")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
                 smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("llama-3.3", "llama-4", "70b")) else 1)
-           
-          
-                        if rep:
-                            break
-                    except Exception as me:
-                        last_err = str(me)
-                        continue
-                if not rep:
-                    rep = f"⚠️ Temporary AI limit ({last_err[:120]}). Please resend in 5 seconds!"
-            except Exception as e:
-                rep = f"⚠️ Groq Error: {e}"
-          
-                for mid in smart_first:
+                rep = "⚠️ No active chat model found."  
+               for mid in smart_first:
                     try:
                         rep = g_client.chat.completions.create(model=mid, temperature=0.1, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-6:], {"role": "user", "content": uin}]).choices[0].message.content
                         break
@@ -290,12 +280,6 @@ if st.session_state.mode == "Chat":
                         continue
             except Exception as e:
                 rep = f"⚠️ Groq Error: {e}"
-           
-           
-                
-            
-       
-   
             full_html = f"{pills}<br>{rep}" if pills else rep
         st.session_state.msgs.append({"role": "assistant", "content": full_html, "raw": rep})
         if voice_on:
