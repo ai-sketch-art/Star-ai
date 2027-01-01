@@ -206,11 +206,21 @@ if st.session_state.mode == "Chat":
             full_html = rep
         elif up_file:
             b64 = base64.b64encode(up_file.read()).decode("utf-8")
-            g_vis = Groq(api_key=GROQ_KEY.strip())
-            v_models = [m.id for m in g_vis.models.list().data if "llama-4" in m.id.lower() or "vision" in m.id.lower()]
-            v_mid = v_models[0] if v_models else "meta-llama/llama-4-scout-17b-16e-instruct"
-            rep = g_vis.chat.completions.create(model=v_mid, messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
-            
+                g_vis = Groq(api_key=GROQ_KEY.strip())
+                skip_v = ("whisper", "guard", "tts", "orpheus", "playai", "compound")
+                all_m = [m.id for m in g_vis.models.list().data if not any(s in m.id.lower() for s in skip_v)]
+                v_cands = sorted(all_m, key=lambda x: 0 if ("llama-4" in x.lower() or "vision" in x.lower()) else 1)
+                rep = ""
+                for vm in v_cands:
+                    try:
+                        rep = g_vis.chat.completions.create(model=vm, messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
+                        if rep:
+                            break
+                    except Exception:
+                        continue
+                if not rep:
+                    rep = "⚠️ Image vision is not active on this Groq API key right now. Please upload a PDF document or describe your question in text!"
+             
             full_html = rep
         else:
             with st.status("🔍 Searching Live Web, News & Wikipedia...", expanded=False) as status:
