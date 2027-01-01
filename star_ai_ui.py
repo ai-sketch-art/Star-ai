@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 import xml.etree.ElementTree as ET
 import streamlit as st, os, json, hashlib, base64, asyncio, time, urllib.parse, requests, tempfile, edge_tts
 from datetime import datetime
@@ -332,7 +333,8 @@ elif st.session_state.mode == "Live":
                     avail = [m.id for m in g_live.models.list().data if not any(s in m.id.lower() for s in skip)]
                     best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "70b" in m), avail[0])
                     summary = g_live.chat.completions.create(model=best_m, temperature=0.1, messages=[{"role": "system", "content": f"You are Star AI Live Ticker (Today: {datetime.now().strftime('%B %d, %Y %I:%M %p IST')}). Summarize these live Indian news/match headlines crisply in English with bullet points without inventing scores:"}, {"role": "user", "content": f"Topic: {topic}\n\nHeadlines:\n{ctx}"}]).choices[0].message.content
-                    st.markdown(f"<div class='ai-bubble'><b>🔴 LIVE UPDATE ({datetime.now().strftime('%I:%M:%S %p')})</b><br><br>{summary}</div>", unsafe_allow_html=True)
+                    ist_now.strftime('%I:%M:%S %p IST')
+                  
             except Exception:
                 st.error("⚠️ Star AI Live Ticker is temporarily busy. Please click Fetch Live Update again!")
        
