@@ -327,7 +327,7 @@ elif st.session_state.mode == "Live":
                  items = root.findall(".//item")[:5]
                  if items:
                      break
-             if not items:
+              if not items:
                  st.warning("No live headlines found right now. Try a shorter keyword like 'Tamil Nadu news' or 'India cricket'!")
                
                 else:
@@ -337,6 +337,7 @@ elif st.session_state.mode == "Live":
                     avail = [m.id for m in g_live.models.list().data if not any(s in m.id.lower() for s in skip)]
                     best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "70b" in m), avail[0])
                     summary = g_live.chat.completions.create(model=best_m, temperature=0.1, messages=[{"role": "system", "content": f"You are Star AI Live Ticker (Today: {datetime.now().strftime('%B %d, %Y %I:%M %p IST')}). Summarize these live Indian news/match headlines crisply in English with bullet points without inventing scores:"}, {"role": "user", "content": f"Topic: {topic}\n\nHeadlines:\n{ctx}"}]).choices[0].message.content
+                    st.markdown(f"<div class='ai-bubble'><b>🔴 LIVE UPDATE ({ist_now.strftime('%I:%M:%S %p IST')})</b><br><br>{summary}</div>", unsafe_allow_html=True)                 
                     ist_now.strftime('%I:%M:%S %p IST')
                   
             except Exception:
