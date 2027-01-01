@@ -316,16 +316,20 @@ elif st.session_state.mode == "Live":
     auto_ref = lc2.toggle("🔄 Auto-Refresh (60s)", value=False)
     if st.button("⚡ Fetch Live Update", use_container_width=True) or auto_ref:
             try:
-                ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
-                clean_topic = (" " + topic + " ").replace(" tn ", " Tamil Nadu ").replace(" TN ", " Tamil Nadu ").strip()
-                g_dom = ".".join(["news", "google", "com"])
-                g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(clean_topic + ' when:1d')}&hl=en-IN&gl=IN&ceid=IN:en"])
-                rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
-                root = ET.fromstring(rss)
-                items = root.findall(".//item")[:5]
+             ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
+             q_words = [w for w in topic.replace("?", "").split() if w.lower() not in ("what", "is", "are", "the", "tell", "me", "about", "important", "latest", "today", "todays")]
+             clean_topic = (" " + " ".join(q_words) + " ").replace(" tn ", " Tamil Nadu ").replace(" TN ", " Tamil Nadu ").strip() or "Tamil Nadu news"
+             g_dom = ".".join(["news", "google", "com"])
+             items = []
+             for span in ("when:1d", "when:3d"):
+                 g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(clean_topic + ' ' + span)}&hl=en-IN&gl=IN&ceid=IN:en"])
+                 root = ET.fromstring(requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text)
+                 items = root.findall(".//item")[:5]
+                 if items:
+                     break
+             if not items:
+                 st.warning("No live headlines found right now. Try a shorter keyword like 'Tamil Nadu news' or 'India cricket'!")
                
-                if not items:
-                    st.warning("No live headlines found for this topic right now. Try a broader term!")
                 else:
                     ctx = "\n".join([f"- {it.findtext('title','')} ({it.findtext('pubDate','')})" for it in items])
                     g_live = Groq(api_key=GROQ_KEY.strip())
