@@ -321,24 +321,24 @@ elif st.session_state.mode == "Live":
              clean_topic = (" " + " ".join(q_words) + " ").replace(" tn ", " Tamil Nadu ").replace(" TN ", " Tamil Nadu ").strip() or "Tamil Nadu news"
              g_dom = ".".join(["news", "google", "com"])
              items = []
-                for span in ("when:1d", "when:3d"):
-                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(clean_topic + ' ' + span)}&hl=en-IN&gl=IN&ceid=IN:en"])
-                    root = ET.fromstring(requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text)
-                    items = root.findall(".//item")[:5]
-                    if items:
-                        break
-                if not items:
-                    st.warning("No live headlines found right now. Try a shorter keyword like 'Tamil Nadu news' or 'India cricket'!")
-                else:
-                    ctx = "\n".join([f"- {it.findtext('title','')} ({it.findtext('pubDate','')})" for it in items])
-                    g_live = Groq(api_key=GROQ_KEY.strip())
-                    skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
-                    avail = [m.id for m in g_live.models.list().data if not any(s in m.id.lower() for s in skip)]
-                    best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "70b" in m), avail[0])
-                    summary = g_live.chat.completions.create(model=best_m, temperature=0.1, messages=[{"role": "system", "content": f"You are Star AI Live Ticker (Today: {ist_now.strftime('%B %d, %Y %I:%M %p IST')}). Summarize these live Indian news/match headlines crisply in English with bullet points without inventing scores:"}, {"role": "user", "content": f"Topic: {topic}\n\nHeadlines:\n{ctx}"}]).choices[0].message.content
-                    st.markdown(f"<div class='ai-bubble'><b>🔴 LIVE UPDATE ({ist_now.strftime('%I:%M:%S %p IST')})</b><br><br>{summary}</div>", unsafe_allow_html=True)
-             
-                    ist_now.strftime('%I:%M:%S %p IST')
+             for span in ("when:1d", "when:3d"):
+                g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(clean_topic + ' ' + span)}&hl=en-IN&gl=IN&ceid=IN:en"])
+                root = ET.fromstring(requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text)
+                items = root.findall(".//item")[:5]
+                if items:
+                    break
+             if not items:
+                st.warning("No live headlines found right now. Try a shorter keyword like 'Tamil Nadu news' or 'India cricket'!")
+             else:
+                ctx = "\n".join([f"- {it.findtext('title','')} ({it.findtext('pubDate','')})" for it in items])
+                g_live = Groq(api_key=GROQ_KEY.strip())
+                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
+                avail = [m.id for m in g_live.models.list().data if not any(s in m.id.lower() for s in skip)]
+                best_m = next((m for m in avail if "llama-3.3" in m or "llama-4" in m or "70b" in m), avail[0])
+                summary = g_live.chat.completions.create(model=best_m, temperature=0.1, messages=[{"role": "system", "content": f"You are Star AI Live Ticker (Today: {ist_now.strftime('%B %d, %Y %I:%M %p IST')}). Summarize these live Indian news/match headlines crisply in English with bullet points without inventing scores:"}, {"role": "user", "content": f"Topic: {topic}\n\nHeadlines:\n{ctx}"}]).choices[0].message.content
+                st.markdown(f"<div class='ai-bubble'><b>🔴 LIVE UPDATE ({ist_now.strftime('%I:%M:%S %p IST')})</b><br><br>{summary}</div>", unsafe_allow_html=True)
+            
+                
                   
             except Exception:
                 st.error("⚠️ Star AI Live Ticker is temporarily busy. Please click Fetch Live Update again!")
