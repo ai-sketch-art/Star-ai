@@ -7,3 +7,4 @@ edge-tts
 streamlit-mic-recorder
 pypdf
 supabase
+beautifulsoup4 
