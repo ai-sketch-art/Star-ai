@@ -263,8 +263,8 @@ if st.session_state.mode == "Chat":
             today_str = now_dt.strftime("%B %d, %Y")
             fests = {"01-01": "Happy New Year! 🎉", "01-14": "Happy Bhogi! 🔥", "01-15": "Happy Pongal! 🌾☀️", "01-26": "Happy Republic Day! 🇮🇳", "08-15": "Happy Independence Day! 🇮🇳", "12-25": "Merry Christmas! 🎄"}
             wish_note = f"IMPORTANT: Today is {fests[now_dt.strftime('%m-%d')]} Since this is the user's first message today, start your reply with a warm, cheerful '{fests[now_dt.strftime('%m-%d')]}' greeting before answering! " if (now_dt.strftime("%m-%d") in fests and len(st.session_state.msgs) <= 1) else ""
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Read the FULL article contents, Wikipedia extracts, and news snippets below carefully. Cross-check facts across sources—if sources conflict or leave any doubt, present both perspectives clearly instead of guessing. Also, for exam cutoffs (like JEE Main out of 300), never confuse raw mark percentage with percentile (240+ marks is 99.5+ percentile for top NIT CSE, while 140–170 marks gets mid-tier NITs):\n{web_txt}"
-           
+         sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and helpful AI companion. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Read the FULL article contents, Wikipedia extracts, and news snippets below carefully. Cross-check facts across sources—if sources conflict or leave any doubt, present both perspectives clearly instead of guessing. CRITICAL EXAM RULE: Never divide JEE Main marks by 300 to compute percentile (240+ marks out of 300 is 99.5+ percentile for top NIT CSE, while 140–170 marks gets mid-tier NITs—never write 80% percentile for 240 marks):\n{web_txt}"
+          
            
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
