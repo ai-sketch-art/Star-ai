@@ -218,9 +218,20 @@ if st.session_state.mode == "Chat":
                             break
                     except Exception:
                         continue
-            if not rep:
-                    rep = "⚠️ Image vision is not active on this Groq API key right now. Please upload a PDF document or describe your question in text!"
-             
+             if not rep:
+                 try:
+                     import pytesseract
+                     from PIL import Image
+                     import io
+                     ocr_txt = pytesseract.image_to_string(Image.open(io.BytesIO(base64.b64decode(b64)))).strip()
+                     if ocr_txt:
+                         best_m = next((m for m in v_cands if "llama-3.3" in m or "70b" in m), v_cands[0])
+                         rep = g_vis.chat.completions.create(model=best_m, messages=[{"role": "system", "content": "You are Star AI. Read every single line of this extracted photo text carefully and answer/explain completely without missing a single detail."}, {"role": "user", "content": f"Question: {uin}\n\nPhoto Text:\n{ocr_txt[:4500]}"}]).choices[0].message.content
+                     else:
+                         rep = "⚠️ No readable text found in this photo. Please upload a clearer photo or a PDF document!"
+                 except Exception:
+                     rep = "⚠️ Star AI couldn't read this photo directly. Please upload a PDF document or type your question in text!"
+            
             full_html = rep
         else:
             with st.status("🔍 Searching Live Web, News & Wikipedia...", expanded=False) as status:
