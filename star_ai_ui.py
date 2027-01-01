@@ -3,7 +3,7 @@ import streamlit as st, os, json, hashlib, base64, asyncio, time, urllib.parse, 
 from datetime import datetime
 from pypdf import PdfReader
 from groq import Groq
-from duckduckgo_search import DDGS
+from ddgs import DDGS
 from gradio_client import Client, handle_file
 from streamlit_mic_recorder import speech_to_text  
 
