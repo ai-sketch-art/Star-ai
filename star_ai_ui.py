@@ -225,61 +225,56 @@ if st.session_state.mode == "Chat":
                     w_dom = ".".join(["en", "wikipedia", "org"])
                     w_api = chr(47).join(["https:", "", w_dom, "w", "api.php"])
                     w_base = chr(47).join(["https:", "", w_dom, "wiki", ""])
-                    w_res = requests.get(w_api, params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 3, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
+                    w_res = requests.get(w_api, params={"action": "query", "generator": "search", "gsrsearch": search_q, "gsrlimit": 2, "prop": "extracts", "exintro": True, "explaintext": True, "format": "json"}, headers={"User-Agent": "StarAI/1.0"}, timeout=5).json()
                     for page in w_res.get("query", {}).get("pages", {}).values():
-                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:2000]})
+                        hits.append({"title": f"Wikipedia: {page['title']}", "url": f"{w_base}{urllib.parse.quote(page['title'])}", "body": page.get("extract", "")[:900]})
                 except Exception:
                     pass
                 try:
                     from ddgs import DDGS as LiveDDGS
-                    for d in list(LiveDDGS().text(search_q, region="in-en", max_results=4)):
-                        u_link = d.get("href", d.get("url", "#"))
-                        full_txt = d.get("body", "")
-                        try:
-                            if u_link.startswith("http") and "wikipedia.org" not in u_link:
-                                pg = requests.get(u_link, headers={"User-Agent": "Mozilla/5.0"}, timeout=4).text
-                                soup = BeautifulSoup(pg, "html.parser")
-                                paras = " ".join([p.get_text(" ", strip=True) for p in soup.find_all("p")[:8]])
-                                if len(paras) > 120:
-                                    full_txt = f"{full_txt} | Article Content: {paras[:1500]}"
-                        except Exception:
-                            pass
-                        hits.append({"title": d.get("title", ""), "url": u_link, "body": full_txt})
+                    for d in list(LiveDDGS().text(search_q, region="in-en", max_results=3)):
+                        hits.append({"title": d.get("title", ""), "url": d.get("href", d.get("url", "#")), "body": d.get("body", "")[:350]})
                 except Exception:
                     pass
                 try:
                     g_dom = ".".join(["news", "google", "com"])
-                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q)}&hl=en-IN&gl=IN&ceid=IN:en"])
+                    papers = "(site:thehindu.com OR site:indianexpress.com OR site:https://indiatimes.com OR site:hindustantimes.com OR site:livemint.com OR site:ndtv.com)"
+                    g_rss = chr(47).join(["https:", "", g_dom, "rss", f"search?q={urllib.parse.quote(search_q + ' ' + papers)}&hl=en-IN&gl=IN&ceid=IN:en"])
                     rss = requests.get(g_rss, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).text
                     root = ET.fromstring(rss)
                     for item in root.findall(".//item")[:4]:
-                        hits.append({"title": item.findtext("title", ""), "url": item.findtext("link", "#"), "body": item.findtext("title", "")})
+                        t_txt = item.findtext("title", "")
+                        d_txt = item.findtext("description", "")
+                        hits.append({"title": t_txt, "url": item.findtext("link", "#"), "body": f"{t_txt} | {d_txt[:250]}"})
                 except Exception:
                     pass
-               
                 status.update(label=f"✅ Searched: {search_q[:30]}", state="complete")
-            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])[:4500]
+            web_txt = "\n".join([f"- {h.get('title','')}: {h.get('body','')}" for h in hits])[:2800]
             pills = "".join([f"<a class='src-pill' href='{h.get('url', h.get('href','#'))}' target='_blank'>🌐 {h.get('title','')[:24]}...</a>" for h in hits])
             now_dt = datetime.now()
             today_str = now_dt.strftime("%B %d, %Y")
             fests = {"01-01": "Happy New Year! 🎉", "01-14": "Happy Bhogi! 🔥", "01-15": "Happy Pongal! 🌾☀️", "01-26": "Happy Republic Day! 🇮🇳", "08-15": "Happy Independence Day! 🇮🇳", "12-25": "Merry Christmas! 🎄"}
             wish_note = f"IMPORTANT: Today is {fests[now_dt.strftime('%m-%d')]} Since this is the user's first message today, start your reply with a warm, cheerful '{fests[now_dt.strftime('%m-%d')]}' greeting before answering! " if (now_dt.strftime("%m-%d") in fests and len(st.session_state.msgs) <= 1) else ""
-            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and deeply knowledgeable AI companion & expert tutor. {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). FULL-CLARITY & OWN-WORDS RULE: Read ALL full article contents, Wikipedia extracts, and national newspaper snippets below thoroughly so you never miss a single detail—then synthesize and explain everything in your OWN original, friendly words (never copy-paste verbatim paragraphs) with clickable source attribution. Always check total marks of any exam first so target marks never exceed total marks (e.g. CLAT is out of 120 via Consortium of NLUs; JEE Main is out of 300; NEET is out of 720), and if sources conflict, present both perspectives clearly:\n{web_txt}"
-          
+            sm = f"You are Star AI (Today's Live Date: {today_str}), a warm, friendly, and deeply knowledgeable AI companion & expert tutor across all subjects (Programming, History, Physics instruments with construction/working/uses, Organic & Inorganic Chemistry including Periodic Table evolution, Tamil Ilakkanam, English Grammar, and Literature). {wish_note}Match the user's vibe and language (English or Tanglish) naturally like a supportive friend. User asked '{uin}' (meaning: '{search_q}'). Synthesize all sources below in your own original friendly words with clickable source attribution. Check exam total marks carefully (CLAT is out of 120 via Consortium of NLUs; JEE Main out of 300; NEET out of 720), present both perspectives if sources conflict, and cover every single line thoroughly when explaining study topics or uploaded answer keys:\n{web_txt}"
             try:
                 g_client = Groq(api_key=GROQ_KEY.strip())
-                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen", "gpt-oss")
+                skip = ("whisper", "guard", "tts", "orpheus", "playai", "compound", "qwen")
                 avail = [m.id for m in g_client.models.list().data if not any(s in m.id.lower() for s in skip)]
-                smart_first = sorted(avail, key=lambda x: 0 if any(k in x for k in ("llama-3.3", "llama-4", "70b")) else 1)
-                rep = "⚠️ No active chat model found."  
+                smart_first = sorted(avail, key=lambda x: 0 if "llama-3.3" in x else (1 if "llama-4" in x else (2 if "70b" in x else 3)))
+                rep, last_err = "", ""
                 for mid in smart_first:
                     try:
-                        rep = g_client.chat.completions.create(model=mid, temperature=0.1, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-6:], {"role": "user", "content": uin}]).choices[0].message.content
-                        break
-                    except Exception:
+                        rep = g_client.chat.completions.create(model=mid, temperature=0.15, messages=[{"role": "system", "content": sm}, *[{"role": x["role"], "content": x["raw"]} for x in st.session_state.msgs if "raw" in x][-4:], {"role": "user", "content": uin}]).choices[0].message.content
+                        if rep:
+                            break
+                    except Exception as me:
+                        last_err = str(me)
                         continue
+                if not rep:
+                    rep = f"⚠️ Groq Error ({last_err[:150]})"
             except Exception as e:
                 rep = f"⚠️ Groq Error: {e}"
+               
             full_html = f"{pills}<br>{rep}" if pills else rep
         st.session_state.msgs.append({"role": "assistant", "content": full_html, "raw": rep})
         if voice_on:
