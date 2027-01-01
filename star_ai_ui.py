@@ -206,10 +206,10 @@ if st.session_state.mode == "Chat":
             full_html = rep
         elif up_file:
             b64 = base64.b64encode(up_file.read()).decode("utf-8")
-                g_vis = Groq(api_key=GROQ_KEY.strip())
-                v_models = [m.id for m in g_vis.models.list().data if "llama-4" in m.id.lower() or "vision" in m.id.lower()]
-                v_mid = v_models[0] if v_models else "meta-llama/llama-4-scout-17b-16e-instruct"
-                rep = g_vis.chat.completions.create(model=v_mid, messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
+            g_vis = Groq(api_key=GROQ_KEY.strip())
+            v_models = [m.id for m in g_vis.models.list().data if "llama-4" in m.id.lower() or "vision" in m.id.lower()]
+            v_mid = v_models[0] if v_models else "meta-llama/llama-4-scout-17b-16e-instruct"
+            rep = g_vis.chat.completions.create(model=v_mid, messages=[{"role": "user", "content": [{"type": "text", "text": uin}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]).choices[0].message.content
             
             full_html = rep
         else:
