@@ -395,16 +395,16 @@ elif st.session_state.mode == "Video":
                         vb = f.read()
                     st.video(vb)
                     st.download_button("⬇️ Download MP4", data=vb, file_name="star_ai.mp4", mime="video/mp4")
-                    except Exception as e:
-                        err_s = str(e)
-                        if "quota" in err_s.lower() or "zerogpu" in err_s.lower() or "429" in err_s:
-                            import re
-                            m_time = re.search(r"(\d{1,2}:\d{2}:\d{2})", err_s)
-                            wait_t = m_time.group(1) if m_time else "24 hours"
-                            st.info(f"⏳ Today's free video quota is over, friend! Please wait for **{wait_t}** and try again—meanwhile, you can create unlimited 1248p images or chat anytime! 😊")
-                        else:
-                            st.warning("⚠️ Star AI Video Studio is currently busy. Please try again in a few moments, friend! 😊")
-                
+                except Exception as e:
+                    err_s = str(e)
+                    if "quota" in err_s.lower() or "zerogpu" in err_s.lower() or "429" in err_s:
+                        import re
+                        m_time = re.search(r"(\d{1,2}:\d{2}:\d{2})", err_s)
+                        wait_t = m_time.group(1) if m_time else "24 hours"
+                        st.info(f"⏳ Today's free video quota is over, friend! Please wait for **{wait_t}** and try again—meanwhile, you can create unlimited 1248p images or chat anytime! 😊")
+                    else:
+                        st.warning("⚠️ Star AI Video Studio is currently busy. Please try again in a few moments, friend! 😊")
+            
 
 elif st.session_state.mode == "Library":
     st.markdown("<div class='welcome-box'><div class='star-badge'>🖼️ LIBRARY</div><div class='welcome-title'>Your Generated Creations</div></div>", unsafe_allow_html=True)
